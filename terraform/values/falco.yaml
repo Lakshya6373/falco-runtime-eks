@@ -1,0 +1,78 @@
+# Falco Helm values
+driver:
+  kind: ebpf # Use eBPF instead of kernel module (more compatible with EKS)
+
+collectors:
+  kubernetes:
+    enabled: true
+
+falcosidekick:
+  enabled: false # Deployed separately for version control
+
+tty: true
+
+customRules:
+  custom-rules.yaml: |-
+    - rule: Reverse Shell in Container
+      desc: Detect reverse shell attempts inside containers
+      condition: >
+        spawned_process and container and
+        ((proc.name = "bash" or proc.name = "sh") and
+        (proc.args contains "/dev/tcp" or proc.args contains "socket"))
+      output: >
+        Reverse shell detected (container=%container.name command=%proc.cmdline
+        user=%user.name image=%container.image.repository)
+      priority: CRITICAL
+      tags: [network, process, mitre_execution]
+
+    - rule: Crypto Mining Process
+      desc: Detect cryptocurrency miners
+      condition: >
+        spawned_process and container and
+        (proc.name in (xmrig, minerd, cpuminer, stratum))
+      output: >
+        Crypto mining process started (container=%container.name command=%proc.cmdline
+        image=%container.image.repository)
+      priority: CRITICAL
+      tags: [process, mitre_execution, cryptomining]
+
+    - rule: Sensitive Mount (Docker Socket)
+      desc: Container with docker socket mounted
+      condition: >
+        container and
+        (container.mounts contains "/var/run/docker.sock")
+      output: >
+        Docker socket mounted in container (container=%container.name
+        image=%container.image.repository)
+      priority: WARNING
+      tags: [container, mitre_lateral_movement]
+
+    - rule: Write to /etc in Container
+      desc: Detect writes to /etc directory in containers
+      condition: >
+        open_write and container and
+        fd.name startswith "/etc/" and
+        not proc.name in (systemd, dockerd)
+      output: >
+        File written to /etc (container=%container.name file=%fd.name
+        command=%proc.cmdline user=%user.name)
+      priority: ERROR
+      tags: [filesystem, mitre_persistence]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+tolerations:
+  - effect: NoSchedule
+    operator: Exists
+
+metrics:
+  enabled: true
+  service:
+    labels:
+      app: falco-metrics

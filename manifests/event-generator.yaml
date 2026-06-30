@@ -1,0 +1,24 @@
+# Event generator - triggers Falco rules for testing
+apiVersion: v1
+kind: Pod
+metadata:
+  name: falco-event-generator
+  namespace: default
+  labels:
+    app: event-generator
+spec:
+  restartPolicy: Never
+  containers:
+    - name: event-generator
+      image: falcosecurity/event-generator:0.11.0
+      command: ["event-generator", "run"]
+      args:
+        - "--all"
+        - "--once"
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi

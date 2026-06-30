@@ -1,0 +1,57 @@
+# Custom Falco rules - standalone file for reference and direct kubectl apply
+- rule: Reverse Shell in Container
+  desc: Detect reverse shell attempts inside containers
+  condition: >
+    spawned_process and container and
+    ((proc.name = "bash" or proc.name = "sh") and
+    (proc.args contains "/dev/tcp" or proc.args contains "socket"))
+  output: >
+    Reverse shell detected (container=%container.name command=%proc.cmdline
+    user=%user.name image=%container.image.repository)
+  priority: CRITICAL
+  tags: [network, process, mitre_execution]
+
+- rule: Crypto Mining Process
+  desc: Detect cryptocurrency miners
+  condition: >
+    spawned_process and container and
+    (proc.name in (xmrig, minerd, cpuminer, stratum))
+  output: >
+    Crypto mining process started (container=%container.name command=%proc.cmdline
+    image=%container.image.repository)
+  priority: CRITICAL
+  tags: [process, mitre_execution, cryptomining]
+
+- rule: Sensitive Mount (Docker Socket)
+  desc: Container with docker socket mounted
+  condition: >
+    container and
+    (container.mounts contains "/var/run/docker.sock")
+  output: >
+    Docker socket mounted in container (container=%container.name
+    image=%container.image.repository)
+  priority: WARNING
+  tags: [container, mitre_lateral_movement]
+
+- rule: Write to /etc in Container
+  desc: Detect writes to /etc directory in containers
+  condition: >
+    open_write and container and
+    fd.name startswith "/etc/" and
+    not proc.name in (systemd, dockerd)
+  output: >
+    File written to /etc (container=%container.name file=%fd.name
+    command=%proc.cmdline user=%user.name)
+  priority: ERROR
+  tags: [filesystem, mitre_persistence]
+
+- rule: Launch Package Management in Container
+  desc: Package manager run inside container (potential backdoor install)
+  condition: >
+    spawned_process and container and
+    proc.name in (apt, apt-get, yum, dnf, apk, pip, npm)
+  output: >
+    Package management in container (container=%container.name command=%proc.cmdline
+    user=%user.name image=%container.image.repository)
+  priority: ERROR
+  tags: [process, mitre_persistence, software_mgmt]
